@@ -23,6 +23,8 @@ public:
     using Callback = std::function<void(bool ok, const QJsonValue& result)>;
 
     explicit UmbrielIpc(QString path, QStringList events, QObject* parent = nullptr);
+    ~UmbrielIpc() override;
+    Q_DISABLE_COPY_MOVE(UmbrielIpc)
 
     [[nodiscard]] bool connected() const;
 

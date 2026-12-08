@@ -40,6 +40,11 @@ UmbrielIpc::UmbrielIpc(QString path, QStringList events, QObject* parent)
     });
 }
 
+UmbrielIpc::~UmbrielIpc() {
+    // The socket disconnects when it is destroyed, at which point the members used to handle that are already gone
+    QObject::disconnect(&m_socket, nullptr, this, nullptr);
+}
+
 bool UmbrielIpc::connected() const {
     return m_socket.state() == QLocalSocket::ConnectedState;
 }
@@ -60,6 +65,9 @@ void UmbrielIpc::onConnected() {
         { u"cmd"_s, u"subscribe"_s },
         { u"events"_s, QJsonArray::fromStringList(m_events) },
     }));
+    // Umbriel drops clients which don't send anything within a second, and loading the shell can block for longer
+    m_socket.flush();
+
     emit connectedChanged();
     sendNext();
 }
@@ -67,10 +75,10 @@ void UmbrielIpc::onConnected() {
 void UmbrielIpc::onDisconnected() {
     qCWarning(lcIpc) << "Disconnected from Umbriel, reconnecting";
 
-    // Requests may not be safe to repeat (e.g. toggles), so fail them instead of sending them again
-    m_inFlight = false;
-    const auto queue = std::exchange(m_queue, {});
-    for (const auto& request : queue) {
+    // The request in flight may have been handled and not be safe to repeat (e.g. toggles), so fail it. The others
+    // haven't been sent yet, so they can wait until we are connected again.
+    if (std::exchange(m_inFlight, false)) {
+        const auto request = m_queue.dequeue();
         if (request.callback)
             request.callback(false, u"disconnected"_s);
     }
@@ -121,6 +129,7 @@ void UmbrielIpc::sendNext() {
 
     m_inFlight = true;
     m_socket.write(m_queue.head().payload);
+    m_socket.flush();
 }
 
 } // namespace caelestia::shell::umbriel
