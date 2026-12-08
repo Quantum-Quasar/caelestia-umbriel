@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/0840f496-575c-4ca6-83a8-87bb01a85c5f
 ## Components
 
 - Widgets: [`Quickshell`](https://quickshell.outfoxxed.me)
-- Window manager: [`Hyprland`](https://hypr.land)
+- Window manager: [`Hyprland`](https://hypr.land) or [`Umbriel`](https://github.com/noctalia-dev/umbriel)
 - Dots: [`caelestia`][dots-repo]
 
 ## Installation
@@ -160,6 +160,48 @@ caelestia shell mpris getActive trackTitle
 
 You can view the list of available IPC commands by running `caelestia shell -s`.
 
+### Umbriel
+
+The shell detects whether it is running on Hyprland or [Umbriel](https://github.com/noctalia-dev/umbriel) when it starts,
+so it doesn't need to be configured for either.
+
+Umbriel does not have global shortcuts which clients can register, so the shortcuts are available via IPC instead. Use
+`caelestia shell shortcuts list` to list them, and `caelestia shell shortcuts trigger <name>` in your keybinds. For example,
+in `~/.config/umbriel/config.toml`:
+
+```toml
+[general]
+autostart = ["caelestia shell -d"]
+
+[keybinds]
+"Mod" = "spawn caelestia shell shortcuts trigger launcher"
+"Mod+N" = "spawn caelestia shell shortcuts trigger sidebar"
+"Mod+L" = "spawn caelestia shell shortcuts trigger lock"
+"Mod+Shift+S" = "spawn caelestia shell shortcuts trigger screenshotFreeze"
+"Ctrl+Alt+Delete" = "spawn caelestia shell shortcuts trigger session"
+"XF86MonBrightnessUp" = { action = "spawn caelestia shell shortcuts trigger brightnessUp", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn caelestia shell shortcuts trigger brightnessDown", allow_when_locked = true }
+"XF86AudioPlay" = { action = "spawn caelestia shell shortcuts trigger mediaToggle", allow_when_locked = true }
+```
+
+Transparency blurs the wallpaper behind the shell by default. To blur the windows behind it instead, which uses more GPU, add
+a layer rule:
+
+```toml
+[[layer_rule]]
+match.namespace = "^caelestia-drawers$"
+blur_optimized = false
+```
+
+Some things work differently than on Hyprland:
+
+- Workspaces belong to a monitor, and scratchpads take the place of special workspaces.
+- Game mode applies the options in `utilities.gameMode.options` which have an equivalent in Umbriel. You can also use Umbriel's
+  own option names there, such as `appearance.blur.enabled`.
+- String actions in `general.idle.timeouts` (other than `lock`, `unlock`, `dpms on` and `dpms off`) are run as Umbriel actions.
+- The `screenshot`, `toggle` and `resizer` commands of the CLI, and starting a recording with `caelestia record`, only work on
+  Hyprland. Use the screenshot shortcuts and the recorder in the utilities drawer instead.
+
 ### PFP/Wallpapers
 
 The profile picture for the dashboard is read from the file `~/.face`. You can set it by clicking it in the dashboard,
@@ -204,7 +246,8 @@ You can configure per-monitor options in `~/.config/caelestia/monitors/<monitor_
 List the names of your available monitors by running:
 
 ```sh
-hyprctl monitors -j | jq -r '.[].name'
+hyprctl monitors -j | jq -r '.[].name' # Hyprland
+umbriel outputs --json | jq -r '.[].name' # Umbriel
 ```
 
 Options set in these files will **override** the respective options in the global config. Any options not present in
