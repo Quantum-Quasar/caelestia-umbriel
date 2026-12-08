@@ -30,7 +30,9 @@ Searcher {
     }
 
     function setRandom(): void {
-        Quickshell.execDetached(["caelestia", "wallpaper", "-r", ...smartArg]);
+        // The CLI gets the size to filter by from Hyprland
+        const filterArg = Hypr.isUmbriel ? ["--no-filter"] : [];
+        Quickshell.execDetached(["caelestia", "wallpaper", "-r", ...filterArg, ...smartArg]);
     }
 
     function setWallpaper(path: string): void {

@@ -48,6 +48,10 @@ Searcher {
             } else if (command[0] === "setMode" && command.length > 1) {
                 list.screenState.launcher = false;
                 Colours.setMode(command[1]);
+            } else if (Hypr.isUmbriel && command.join(" ") === "caelestia wallpaper -r") {
+                // The default random action, which only works on Hyprland as is
+                list.screenState.launcher = false;
+                Wallpapers.setRandom();
             } else {
                 list.screenState.launcher = false;
                 if (!SessionManager.exec(command))

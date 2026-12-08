@@ -10,19 +10,22 @@ import qs.services
 Scope {
     id: root
 
+    property var appliedOptions: ({}) // The config can change before they are reset
+
     function applyGameMode(): void {
-        Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
+        appliedOptions = Object.assign({}, GlobalConfig.utilities.gameMode.options);
+        Hypr.applyOptions(appliedOptions);
     }
 
     function syncState(enableDisable: bool): void {
         if (RuntimeState.gameMode) {
             root.applyGameMode();
             if (GlobalConfig.utilities.toasts.gameModeChanged)
-                Toaster.toast(Tr.tr("Game mode enabled"), Tr.tr("Disabled Hyprland animations, blur, gaps and shadows"), "gamepad");
+                Toaster.toast(Tr.tr("Game mode enabled"), Hypr.isUmbriel ? Tr.tr("Disabled compositor animations, blur, gaps and shadows") : Tr.tr("Disabled Hyprland animations, blur, gaps and shadows"), "gamepad");
         } else if (enableDisable) {
-            Hypr.extras.message("reload");
+            Hypr.resetOptions(appliedOptions);
             if (GlobalConfig.utilities.toasts.gameModeChanged)
-                Toaster.toast(Tr.tr("Game mode disabled"), Tr.tr("Hyprland settings restored"), "gamepad");
+                Toaster.toast(Tr.tr("Game mode disabled"), Hypr.isUmbriel ? Tr.tr("Compositor settings restored") : Tr.tr("Hyprland settings restored"), "gamepad");
         }
     }
 
