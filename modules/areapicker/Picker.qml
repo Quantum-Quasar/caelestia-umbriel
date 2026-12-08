@@ -43,7 +43,7 @@ MouseArea {
         if (!wsAddress)
             return [];
 
-        return Hypr.toplevelsForWs(wsAddress).sort((a, b) => {
+        return getToplevels(mon, wsAddress).sort((a, b) => {
             // Pinned first, then fullscreen, then floating, then any other
             const ac = a?.lastIpcObject;
             const bc = b?.lastIpcObject;
@@ -51,6 +51,38 @@ MouseArea {
                 return !ac - !bc; // Missing IPC last
             return (bc.pinned - ac.pinned) || ((bc.fullscreen !== 0) - (ac.fullscreen !== 0)) || (bc.floating - ac.floating);
         });
+    }
+
+    function getToplevels(mon: var, wsAddress: string): list<var> {
+        if (!Hypr.isUmbriel)
+            return Hypr.toplevelsForWs(wsAddress);
+
+        // Pinned windows are also shown on other workspaces, and not everything on the active one is on screen
+        return Hypr.toplevels.values.filter(t => {
+            const ipc = t.lastIpcObject;
+            if (t.monitor !== mon || ipc.hidden || !(ipc.pinned || t.workspace?.address === wsAddress))
+                return false;
+
+            const [x, y] = ipc.at;
+            const [w, h] = ipc.size;
+            return x < mon.x + mon.width && x + w > mon.x && y < mon.y + mon.height && y + h > mon.y;
+        });
+    }
+
+    function selectClient(cx: real, cy: real, cw: real, ch: real): void {
+        onClient = true;
+        sx = cx;
+        sy = cy;
+        ex = cx + cw;
+        ey = cy + ch;
+
+        // Windows can be partly off-screen in scrolling layouts
+        if (Hypr.isUmbriel) {
+            sx = Math.max(0, sx);
+            sy = Math.max(0, sy);
+            ex = Math.min(screen.width, ex);
+            ey = Math.min(screen.height, ey);
+        }
     }
 
     function checkClientRects(x: real, y: real): void {
@@ -69,11 +101,7 @@ MouseArea {
             cx -= screen.x;
             cy -= screen.y;
             if (cx <= x && cy <= y && cx + cw >= x && cy + ch >= y) {
-                onClient = true;
-                sx = cx;
-                sy = cy;
-                ex = cx + cw;
-                ey = cy + ch;
+                selectClient(cx, cy, cw, ch);
                 break;
             }
         }
@@ -100,7 +128,7 @@ MouseArea {
     cursorShape: Qt.CrossCursor
 
     Component.onCompleted: {
-        Hypr.extras.refreshOptions();
+        Hypr.refreshOptions();
 
         // Break binding if frozen
         if (loader.freeze)
@@ -110,13 +138,7 @@ MouseArea {
 
         const ipc = clients[0]?.lastIpcObject;
         if (ipc?.at && ipc?.size) {
-            const cx = ipc.at[0] - screen.x;
-            const cy = ipc.at[1] - screen.y;
-            onClient = true;
-            sx = cx;
-            sy = cy;
-            ex = cx + ipc.size[0];
-            ey = cy + ipc.size[1];
+            selectClient(ipc.at[0] - screen.x, ipc.at[1] - screen.y, ipc.size[0], ipc.size[1]);
         } else {
             sx = screen.width / 2 - 100;
             sy = screen.height / 2 - 100;
@@ -200,7 +222,7 @@ MouseArea {
     }
 
     Process {
-        running: true
+        running: !Hypr.isUmbriel // There, the pointer enters the window as soon as it opens instead
         command: ["hyprctl", "cursorpos", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
