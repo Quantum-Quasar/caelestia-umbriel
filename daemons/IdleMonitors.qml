@@ -34,8 +34,10 @@ Scope {
             lock.lock.locked = true;
         else if (action === "unlock")
             lock.lock.locked = false;
+        else if (["dpms off", "dpms on"].includes(action))
+            Hypr.setDpms(action === "dpms on");
         else if (typeof action === "string")
-            Hypr.dispatch(["dpms off", "dpms on"].includes(action) ? `hl.dsp.dpms({ action = "${action === "dpms off" ? "disable" : "enable"}" })` : action);
+            Hypr.dispatch(action);
         else if (!SessionManager.exec(action))
             Quickshell.execDetached(action);
     }
