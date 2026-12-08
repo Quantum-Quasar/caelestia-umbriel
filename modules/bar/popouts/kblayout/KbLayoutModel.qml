@@ -5,6 +5,8 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
+import Caelestia.Umbriel
+import qs.services
 
 // TODO: handle this better later
 
@@ -18,18 +20,52 @@ Item {
     property bool _notifiedLimit: false
 
     function start() {
+        if (Hypr.isUmbriel) {
+            _syncUmbriel();
+            return;
+        }
+
         xkbXmlBase.running = true;
         getKbLayoutOpt.running = true;
     }
 
     function refresh() {
+        if (Hypr.isUmbriel) {
+            _syncUmbriel();
+            return;
+        }
+
         _notifiedLimit = false;
         getKbLayoutOpt.running = true;
     }
 
     function switchTo(idx) {
+        if (Hypr.isUmbriel) {
+            Umbriel.switchKeyboardLayout(idx);
+            return;
+        }
+
         switchProc.command = ["hyprctl", "switchxkblayout", "all", String(idx)];
         switchProc.running = true;
+    }
+
+    function _syncUmbriel() {
+        layoutsModel.clear();
+
+        // Umbriel only provides the names (e.g. English (US))
+        Umbriel.keyboardLayouts.forEach((name, idx) => {
+            const code = Hypr.kbMap.get(name) ?? "";
+            layoutsModel.append({
+                layoutIndex: idx,
+                token: code,
+                // TRANSLATORS: %1 = layout code, %2 = layout name
+                label: code ? Tr.trCtx("%1 - %2", "keyboard layout code and name").arg(code.toUpperCase()).arg(name) : name
+            });
+        });
+
+        activeIndex = Umbriel.keyboardLayoutIndex;
+        activeLabel = activeIndex >= 0 && activeIndex < layoutsModel.count ? layoutsModel.get(activeIndex).label : "";
+        _rebuildVisible();
     }
 
     function _buildXmlMap(xml) {
@@ -133,6 +169,26 @@ Item {
 
     ListModel {
         id: layoutsModel
+    }
+
+    Connections {
+        function onKeyboardLayoutsChanged() {
+            model._syncUmbriel();
+        }
+
+        function onKeyboardLayoutIndexChanged() {
+            model._syncUmbriel();
+        }
+
+        target: Hypr.isUmbriel ? Umbriel : null
+    }
+
+    Connections {
+        function onKbMapChanged() {
+            model._syncUmbriel();
+        }
+
+        target: Hypr.isUmbriel ? Hypr : null
     }
 
     Process {
