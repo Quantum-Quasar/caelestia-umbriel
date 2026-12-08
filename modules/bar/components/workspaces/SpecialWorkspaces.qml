@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Caelestia
 import Caelestia.Components
 import Caelestia.Config
@@ -13,12 +12,13 @@ import qs.services
 Item {
     id: root
 
-    required property HyprlandMonitor monitor
+    required property var monitor
 
     readonly property string activeSpecialAddress: Hypr.specialWorkspaceFor(monitor)?.address ?? ""
     readonly property var wsAddresses: {
         const allMonitors = !Config.bar.workspaces.perMonitor;
-        return Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor)).map(w => w.address);
+        // Hidden ones don't belong to a monitor on Umbriel, they get shown on whichever is focused
+        return Hypr.workspaces.values.filter(w => Hypr.isSpecialWorkspace(w) && (allMonitors || w.monitor === root.monitor || (Hypr.isUmbriel && !w.monitor))).map(w => w.address);
     }
     readonly property int activeIdx: wsAddresses.indexOf(activeSpecialAddress)
     readonly property real maxViewY: Math.max(0, view.contentHeight - height)

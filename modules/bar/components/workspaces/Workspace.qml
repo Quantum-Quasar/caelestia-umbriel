@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import M3Shapes
 import Caelestia.Components
 import Caelestia.Config
@@ -18,7 +17,7 @@ Item {
     required property int index
     required property string activeWsAddress
     required property string ws
-    required property HyprlandMonitor monitor
+    required property var monitor
 
     required property int displayType
     required property bool showWindows
@@ -27,7 +26,7 @@ Item {
     property string occupiedLabel
     property string label
 
-    readonly property list<HyprlandToplevel> toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
+    readonly property var toplevels: Hypr.toplevelsForWs(ws, GlobalConfig.bar.workspaces.ignoredTags)
     readonly property bool isOccupied: toplevels.length > 0
     readonly property bool hasWindows: isOccupied && showWindows && Config.bar.workspaces.maxWindowIcons > 0
     readonly property bool focused: !!ws && activeWsAddress === ws
@@ -129,7 +128,14 @@ Item {
                     return label;
 
                 const ws = Hypr.workspaceByAddress(root.ws);
-                const wsName = !ws || Number.isInteger(Number(root.ws)) ? root.ws : Hypr.trimWsName(ws.name)[0];
+                const wsNumber = Hypr.workspaceNumber(root.ws);
+                let wsName = root.ws;
+                if (Number.isInteger(wsNumber))
+                    wsName = String(wsNumber);
+                else if (ws)
+                    wsName = Hypr.trimWsName(ws.name)[0];
+                else if (Hypr.isUmbriel)
+                    wsName = ""; // Just got removed, and the address isn't something to show
 
                 const capitalisation = Config.bar.workspaces.capitalisation;
                 if (capitalisation === BarWorkspaceCapitalisation.Upper)
@@ -252,7 +258,7 @@ Item {
 
         property string name
         readonly property string icon: Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules)
-        readonly property HyprlandWorkspace wsObj: Hypr.workspaceByAddress(root.ws) ?? null
+        readonly property var wsObj: Hypr.workspaceByAddress(root.ws) ?? null
 
         readonly property Connections conn: Connections {
             function onNameChanged(): void {

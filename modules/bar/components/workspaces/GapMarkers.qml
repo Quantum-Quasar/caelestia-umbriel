@@ -13,6 +13,13 @@ Item {
     required property var workspaces
     required property int wsSpacing
 
+    function isGap(prevWs: string, ws: string): bool {
+        // Each monitor has its own numbers on Umbriel
+        if (Hypr.isUmbriel && Hypr.workspaceByAddress(prevWs)?.monitor !== Hypr.workspaceByAddress(ws)?.monitor)
+            return true;
+        return Hypr.workspaceNumber(prevWs) !== Hypr.workspaceNumber(ws) - 1;
+    }
+
     AnimatedRepeater {
         model: ScriptModel {
             values: root.workspaces
@@ -40,7 +47,7 @@ Item {
             implicitHeight: 1
             color: Colours.palette.m3outline
 
-            opacity: AnimatedRepeater.adding || AnimatedRepeater.removing || !modelData || index === 0 || Number(root.workspaces[index - 1]?.ws) === Number(modelData?.ws) - 1 ? 0 : 1
+            opacity: AnimatedRepeater.adding || AnimatedRepeater.removing || !modelData || index === 0 || !root.isGap(root.workspaces[index - 1]?.ws ?? "", modelData.ws) ? 0 : 1
 
             Behavior on opacity {
                 Anim {
