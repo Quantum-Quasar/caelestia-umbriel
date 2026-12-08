@@ -14,6 +14,9 @@ constexpr int FS_NONE = 0;
 constexpr int FS_MAXIMISED = 1;
 constexpr int FS_FULLSCREEN = 2;
 
+// Fraction of the monitor which a fullscreen window has to cover to be considered as such
+constexpr qreal MIN_COVERAGE = 0.9;
+
 } // namespace
 
 UmbrielObjectList::UmbrielObjectList(QObject* parent)
@@ -93,8 +96,13 @@ QRect UmbrielToplevel::geometry() const {
 }
 
 bool UmbrielToplevel::coversMonitor() const {
-    return m_ipc.value(u"fullscreen"_s).toBool() && m_monitor &&
-           geometry().topLeft() == m_monitor->geometry().topLeft();
+    if (!m_ipc.value(u"fullscreen"_s).toBool() || !m_monitor)
+        return false;
+
+    // Not exact, because changing the gap (which game mode does) leaves the strip slightly scrolled
+    const auto monitor = m_monitor->geometry();
+    const auto covered = geometry().intersected(monitor);
+    return covered.width() >= monitor.width() * MIN_COVERAGE && covered.height() >= monitor.height() * MIN_COVERAGE;
 }
 
 void UmbrielToplevel::setIpc(const QJsonObject& ipc) {
