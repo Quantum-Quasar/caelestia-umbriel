@@ -53,7 +53,7 @@ MouseArea {
         });
     }
 
-    function getToplevels(mon: var, wsAddress: string): list<var> {
+    function getToplevels(mon: var, wsAddress: string): var {
         if (!Hypr.isUmbriel)
             return Hypr.toplevelsForWs(wsAddress);
 
