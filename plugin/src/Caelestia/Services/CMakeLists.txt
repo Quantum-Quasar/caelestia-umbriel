@@ -1,5 +1,6 @@
 qml_module(caelestia-services
     URI Caelestia.Services
+    INCLUDE_PREFIX services
     SOURCES
         service.cpp
         serviceref.cpp
