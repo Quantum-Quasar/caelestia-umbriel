@@ -23,6 +23,9 @@
   libcava,
   fftw,
   pipewire,
+  wayland,
+  wayland-protocols,
+  wayland-scanner,
   xkeyboard-config,
   cmake,
   ninja,
@@ -94,8 +97,8 @@
       fileset = lib.fileset.union ./../CMakeLists.txt ./../plugin;
     };
 
-    nativeBuildInputs = [cmake ninja pkg-config];
-    buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtmultimedia qt6.qtshadertools libqalculate pipewire aubio libcava fftw lm_sensors];
+    nativeBuildInputs = [cmake ninja pkg-config wayland-scanner];
+    buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtmultimedia qt6.qtshadertools libqalculate pipewire aubio libcava fftw lm_sensors wayland wayland-protocols];
 
     dontWrapQtApps = true;
     cmakeFlags =

@@ -90,6 +90,7 @@ Dependencies:
 - `qt6-declarative`
 - `qt6-imageformats`
 - `qt6-multimedia`
+- `wayland`
 - [`qt6-m3shapes-git`](https://github.com/soramanew/m3shapes)
 - [`swappy`](https://github.com/jtheoof/swappy)
 - [`fish`](https://github.com/fish-shell/fish-shell)
@@ -100,6 +101,7 @@ Build dependencies:
 - [`cmake`](https://gitlab.kitware.com/cmake/cmake)
 - [`ninja`](https://github.com/ninja-build/ninja)
 - `qt6-shadertools`
+- `wayland-protocols`
 
 > [!IMPORTANT]
 > The commands below (and in the "Updating" section) assume `$XDG_CONFIG_HOME` is set.
