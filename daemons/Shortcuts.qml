@@ -30,6 +30,8 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const v = ShellState.forActive();
+            if (!v)
+                return;
             v.launcher = v.dashboard = v.osd = v.utilities = !(v.launcher || v.dashboard || v.osd || v.utilities);
         }
     }
@@ -43,7 +45,8 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const screenState = ShellState.forActive();
-            screenState.dashboard = !screenState.dashboard;
+            if (screenState)
+                screenState.dashboard = !screenState.dashboard;
         }
     }
 
@@ -56,7 +59,8 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const screenState = ShellState.forActive();
-            screenState.session = !screenState.session;
+            if (screenState)
+                screenState.session = !screenState.session;
         }
     }
 
@@ -69,7 +73,8 @@ Scope {
         onReleased: {
             if (!root.launcherInterrupted && !root.hasFullscreen) {
                 const screenState = ShellState.forActive();
-                screenState.launcher = !screenState.launcher;
+                if (screenState)
+                    screenState.launcher = !screenState.launcher;
             }
             root.launcherInterrupted = false;
         }
@@ -92,7 +97,8 @@ Scope {
             if (root.hasFullscreen || !Config.sidebar.enabled)
                 return;
             const screenState = ShellState.forActive();
-            screenState.sidebar = !screenState.sidebar;
+            if (screenState)
+                screenState.sidebar = !screenState.sidebar;
         }
     }
 
@@ -105,7 +111,8 @@ Scope {
             if (root.hasFullscreen)
                 return;
             const screenState = ShellState.forActive();
-            screenState.utilities = !screenState.utilities;
+            if (screenState)
+                screenState.utilities = !screenState.utilities;
         }
     }
 
@@ -123,12 +130,12 @@ Scope {
 
         function list(): string {
             const screenState = ShellState.forActive();
-            return Object.keys(screenState).filter(k => typeof screenState[k] === "boolean").join("\n");
+            return Object.keys(screenState ?? {}).filter(k => typeof screenState[k] === "boolean").join("\n");
         }
 
         function isOpen(drawer: string): string {
             const screenState = ShellState.forActive();
-            if (typeof screenState[drawer] !== "boolean")
+            if (typeof screenState?.[drawer] !== "boolean")
                 return "unknown";
             return screenState[drawer] ? "1" : "0";
         }
