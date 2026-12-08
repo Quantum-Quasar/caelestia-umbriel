@@ -86,8 +86,8 @@ ColumnLayout {
             const specialWs = Hypr.specialWorkspaceFor(mon)?.address;
             if (specialWs)
                 Hypr.toggleSpecial(specialWs);
-            else if (mon.activeWorkspace && (angleDelta.y < 0 || mon.activeWorkspace.address !== "1"))
-                Hypr.focusWorkspace(`r${angleDelta.y > 0 ? "-" : "+"}1`);
+            else
+                Hypr.focusAdjacentWorkspace(mon, angleDelta.y > 0 ? -1 : 1);
         } else if (y < screen.height / 2 && Config.bar.scrollActions.volume) {
             // Volume scroll on top half
             if (angleDelta.y > 0)
