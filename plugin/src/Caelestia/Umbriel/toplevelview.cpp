@@ -3,7 +3,6 @@
 #include <qquickwindow.h>
 #include <qsgimagenode.h>
 
-#include <algorithm>
 #include <utility>
 
 namespace caelestia::shell::umbriel {
@@ -119,18 +118,14 @@ void ToplevelView::setFrame(const QImage& frame) {
 
 void ToplevelView::updateImplicitSize() {
     auto size = QSizeF(m_frame.size());
-    if (size.isEmpty()) {
-        setImplicitSize(0, 0);
-        return;
+
+    // Same as ScreencopyView, including being as large as possible and square when there is no frame
+    if (m_constraintSize.width() > 0 && m_constraintSize.height() > 0) {
+        if (size.isEmpty())
+            size = { 1, 1 };
+        size.scale(m_constraintSize, Qt::KeepAspectRatio);
     }
 
-    qreal scale = 1;
-    if (m_constraintSize.width() > 0)
-        scale = std::min(scale, m_constraintSize.width() / size.width());
-    if (m_constraintSize.height() > 0)
-        scale = std::min(scale, m_constraintSize.height() / size.height());
-
-    size *= scale;
     setImplicitSize(size.width(), size.height());
 }
 

@@ -18,7 +18,7 @@ class ToplevelView : public QQuickItem {
     // Keep updating instead of only showing the first frame
     Q_PROPERTY(bool live READ live WRITE setLive NOTIFY liveChanged)
     Q_PROPERTY(bool hasContent READ hasContent NOTIFY contentChanged)
-    // Limits the implicit size while keeping the aspect ratio. Dimensions of 0 have no limit.
+    // The implicit size is scaled to fit in this while keeping the aspect ratio. Ignored if either dimension is 0.
     Q_PROPERTY(QSizeF constraintSize READ constraintSize WRITE setConstraintSize NOTIFY constraintSizeChanged)
 
 public:
