@@ -257,7 +257,13 @@ Item {
         id: cacher
 
         property string name
-        readonly property string icon: Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules)
+        readonly property string icon: {
+            const icon = Icons.matchIconRuleList(Hypr.trimWsName(name), root.iconRules);
+            // The implicit scratchpad is Umbriel's counterpart to the unnamed special workspace
+            if (!icon && Hypr.isUmbriel && name === "special:default")
+                return Icons.matchIconRuleList("special", root.iconRules);
+            return icon;
+        }
         readonly property var wsObj: Hypr.workspaceByAddress(root.ws) ?? null
 
         readonly property Connections conn: Connections {
