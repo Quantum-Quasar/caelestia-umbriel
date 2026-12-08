@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.utils
 
 Singleton {
     id: root
@@ -21,6 +22,32 @@ Singleton {
         needsStart = true;
         startArgs = extraArgs;
         checkProc.running = true;
+    }
+
+    function getStartCommand(): list<string> {
+        if (!Hypr.isUmbriel)
+            return ["caelestia", "record", ...startArgs];
+
+        // `caelestia record` can only stop and pause there, as it asks Hyprland for the monitors to start
+        const flags = startArgs.join("");
+        const region = flags.includes("r");
+        const getFps = mon => Math.round(mon?.refreshRate ?? 0) || 60;
+
+        const args = [];
+        if (!region)
+            args.push("-w", Hypr.focusedMonitor?.name ?? "screen", "-f", getFps(Hypr.focusedMonitor));
+        if (flags.includes("s"))
+            args.push("-a", "default_output");
+
+        cliConfig.reload();
+        try {
+            args.push(...(JSON.parse(cliConfig.text() || "{}").record?.extraArgs ?? []));
+        } catch (e) {
+            console.warn(lc, "Unable to get the extra recorder arguments from the CLI config:", e);
+        }
+
+        const monitors = region ? Hypr.monitors.values.map(m => `${m.x} ${m.y} ${m.width} ${m.height} ${getFps(m)}`) : [];
+        return ["sh", Quickshell.shellPath("assets/start_recording.sh"), `${Paths.state}/record`, monitors.join("\n"), ...args];
     }
 
     function stop(): void {
@@ -59,7 +86,7 @@ Singleton {
                 commandProc.exec(["caelestia", "record", "-p"]);
                 props.paused = !props.paused;
             } else if (!running && root.needsStart) {
-                commandProc.exec(["caelestia", "record", ...root.startArgs]);
+                commandProc.exec(root.getStartCommand());
                 props.running = true;
                 props.paused = false;
                 props.elapsed = 0;
@@ -86,6 +113,15 @@ Singleton {
         onExited: checkProc.running = true
     }
 
+    FileView {
+        id: cliConfig
+
+        path: `${Paths.config}/cli.json`
+        preload: false
+        blockLoading: true
+        printErrors: false
+    }
+
     // Only poll while something is showing the state, i.e. the utilities drawer is open
     Timer {
         interval: 1000
@@ -103,5 +139,12 @@ Singleton {
 
         enabled: props.running && !props.paused
         target: Time
+    }
+
+    LoggingCategory {
+        id: lc
+
+        name: "caelestia.qml.recorder"
+        defaultLogLevel: LoggingCategory.Info
     }
 }
