@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Caelestia.Umbriel
+import qs.components.misc
 
 // A global shortcut on Hyprland. Can also be used through IPC, which is the only way on Umbriel.
 Scope {

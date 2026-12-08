@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Caelestia.Umbriel
+import qs.components.misc
 
 // Cleared when something other than the window is clicked. This is a HyprlandFocusGrab on Hyprland, while on
 // Umbriel it is up to the drawers to catch clicks, as they are on every screen.
@@ -10,7 +11,8 @@ Scope {
 
     required property var window
     property bool active
-    readonly property bool grabbed: Umbriel.available ? FocusGrabs.current === root : (grab.item as HyprlandFocusGrab)?.active ?? false
+    property bool hyprGrabbed
+    readonly property bool grabbed: Umbriel.available ? FocusGrabs.current === root : hyprGrabbed
 
     signal cleared
 
@@ -29,13 +31,14 @@ Scope {
     Component.onDestruction: FocusGrabs?.end(this)
 
     LazyLoader {
-        id: grab
-
         active: !Umbriel.available
 
         HyprlandFocusGrab {
+            id: hyprGrab
+
             active: root.active
             windows: [root.window]
+            onActiveChanged: root.hyprGrabbed = hyprGrab.active
             onCleared: root.cleared()
         }
     }
