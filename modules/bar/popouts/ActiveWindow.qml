@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Wayland
 import Quickshell.Widgets
 import Caelestia.Config
 import qs.components
+import qs.components.widgets
 import qs.services
 import qs.utils
 
@@ -86,10 +86,10 @@ Item {
             color: "transparent"
             radius: Tokens.rounding.medium
 
-            ScreencopyView {
+            WindowPreview {
                 id: preview
 
-                captureSource: Hypr.activeToplevel?.wayland ?? null
+                toplevel: Hypr.activeToplevel
                 live: visible
 
                 constraintSize.width: Tokens.sizes.bar.windowPreviewSize
