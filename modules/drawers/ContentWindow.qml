@@ -139,6 +139,32 @@ StyledWindow {
         }
     }
 
+    // Hyprland uses a layer rule instead, see Colours
+    LazyLoader {
+        active: Hypr.isUmbriel && root.surfaceColour.a < 1
+
+        Binding {
+            target: root
+            property: "BackgroundEffect.blurRegion"
+            value: BlurRegion {
+                width: root.width
+                height: root.height
+                panels: panels
+                borderRounding: root.borderRounding
+                smoothing: blobGroup.smoothing
+
+                dashboard: dashBg
+                launcher: launcherBg
+                session: sessionBg
+                sidebar: sidebarBg
+                osd: osdBg
+                notifications: notifsBg
+                utilities: utilsBg
+                popouts: popoutBg
+            }
+        }
+    }
+
     StyledRect {
         anchors.fill: parent
         opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
