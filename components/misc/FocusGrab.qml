@@ -10,7 +10,7 @@ Scope {
 
     required property var window
     property bool active
-    readonly property bool grabbed: Umbriel.available ? FocusGrabs.current === this : (grab.item as HyprlandFocusGrab)?.active ?? false
+    readonly property bool grabbed: Umbriel.available ? FocusGrabs.current === root : (grab.item as HyprlandFocusGrab)?.active ?? false
 
     signal cleared
 
