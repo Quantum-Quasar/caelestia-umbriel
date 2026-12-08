@@ -3,18 +3,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
+import qs.components.widgets
 import qs.services
 
 Item {
     id: root
 
     required property ShellScreen screen
-    required property HyprlandToplevel client
+    required property var client
 
     Layout.preferredWidth: preview.implicitWidth + Tokens.padding.extraLargeIncreased
     Layout.fillHeight: true
@@ -64,12 +63,12 @@ Item {
             }
         }
 
-        ScreencopyView {
+        WindowPreview {
             id: view
 
             anchors.centerIn: parent
 
-            captureSource: root.client?.wayland ?? null
+            toplevel: root.client
             live: true
 
             constraintSize.width: root.client ? parent.height * Math.min(root.screen.width / root.screen.height, root.client?.lastIpcObject.size[0] / root.client?.lastIpcObject.size[1]) : parent.height

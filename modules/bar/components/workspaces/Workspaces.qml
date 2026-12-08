@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell
-import Quickshell.Hyprland
 import Caelestia
 import Caelestia.Components
 import Caelestia.Config
@@ -16,24 +15,34 @@ ClipRect {
     required property ShellScreen screen
     required property bool fullscreen
 
-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
+    readonly property var monitor: Hypr.monitorFor(screen)
     readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(monitor)
     readonly property string activeWsAddress: monitor?.activeWorkspace?.address ?? ""
     readonly property int activeWsIdx: activeWsAddress ? workspaceIndex(activeWsAddress) : -1
     readonly property int shown: Math.max(1, Config.bar.workspaces.shown)
 
+    // Hyprland creates workspaces on demand, so unoccupied ones can be shown without them existing.
+    // This isn't possible on Umbriel, where each monitor has a list of workspaces.
+    readonly property bool numberedSlots: Config.bar.workspaces.showUnoccupied && !Hypr.isUmbriel
+
     readonly property var wsAddresses: {
-        if (Config.bar.workspaces.showUnoccupied)
+        if (numberedSlots)
             return Array.from({
                 length: shown
             }, (_, i) => String(i + 1));
 
         const allMonitors = !Config.bar.workspaces.perMonitor;
+        const showUnoccupied = Config.bar.workspaces.showUnoccupied;
         const ignoredTags = GlobalConfig.bar.workspaces.ignoredTags;
-        const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Number(w.address)) && (allMonitors || w.monitor === root.monitor) && (w.address === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
+        const workspaces = Hypr.workspaces.values.filter(w => Number.isInteger(Hypr.workspaceNumber(w.address)) && (allMonitors || w.monitor === root.monitor) && (showUnoccupied || w.address === activeWsAddress || w.toplevels.values.some(t => !Hypr.isToplevelIgnored(t, ignoredTags))));
         const currentIdx = workspaces.findIndex(w => w.address === activeWsAddress);
         if (currentIdx < 0)
             return [];
+
+        if (showUnoccupied) {
+            const groupStart = Math.floor(currentIdx / shown) * shown;
+            return workspaces.slice(groupStart, groupStart + shown).map(w => w.address);
+        }
 
         const end = CUtils.clamp(currentIdx + 1, Math.min(shown, workspaces.length), workspaces.length);
         const start = Math.max(0, end - shown);
@@ -46,9 +55,9 @@ ClipRect {
         return wsAddresses.map(ws => workspaces.itemAtIndex(workspaceIndex(ws)));
     }
 
-    // Only relevant for when showUnoccupied is true
+    // Only relevant for when numberedSlots is true
     readonly property int groupOffset: {
-        if (!Config.bar.workspaces.showUnoccupied)
+        if (!numberedSlots)
             return 0;
         return Math.floor((Math.max(1, Number(activeWsAddress) || 0) - 1) / shown) * shown;
     }
@@ -56,7 +65,7 @@ ClipRect {
     property real blur: onSpecial ? 1 : 0
 
     function workspaceIndex(ws: string): int {
-        if (!Config.bar.workspaces.showUnoccupied)
+        if (!numberedSlots)
             return wsAddresses.indexOf(ws);
 
         const number = Number(ws);
@@ -126,7 +135,7 @@ ClipRect {
 
             delegate: Workspace {
                 activeWsAddress: root.activeWsAddress
-                ws: String(Config.bar.workspaces.showUnoccupied ? root.groupOffset + index + 1 : modelData)
+                ws: String(root.numberedSlots ? root.groupOffset + index + 1 : modelData)
                 monitor: root.monitor
 
                 displayType: Config.bar.workspaces.displayType
@@ -140,7 +149,7 @@ ClipRect {
 
         Loader {
             asynchronous: true
-            opacity: Config.bar.workspaces.showUnoccupied ? 0 : 1
+            opacity: root.numberedSlots ? 0 : 1
             active: opacity > 0
 
             anchors.fill: parent

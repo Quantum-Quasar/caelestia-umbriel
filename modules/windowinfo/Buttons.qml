@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Caelestia.Config
 import Caelestia.I18n
 import qs.components
@@ -15,6 +16,19 @@ ColumnLayout {
 
     anchors.fill: parent
     spacing: Tokens.spacing.small
+
+    // Windows can only be moved to workspaces which exist on Umbriel
+    ScriptModel {
+        id: umbrielWorkspaces
+
+        values: {
+            if (!Hypr.isUmbriel)
+                return [];
+
+            const mon = root.client?.monitor ?? Hypr.focusedMonitor;
+            return Hypr.workspaces.values.filter(w => w.monitor === mon && !w.special);
+        }
+    }
 
     RowLayout {
         Layout.topMargin: Tokens.padding.large
@@ -88,16 +102,16 @@ ColumnLayout {
         }
 
         Repeater {
-            model: 10
+            model: Hypr.isUmbriel ? umbrielWorkspaces : 10
 
             WButton {
                 required property int index
-                readonly property int wsId: Math.floor((Math.max(1, Hypr.activeWsNumber) - 1) / 10) * 10 + index + 1
-                readonly property bool isCurrent: root.client?.workspace?.address === String(wsId)
+                required property var modelData
+                readonly property int wsId: Hypr.isUmbriel ? modelData.index : Math.floor((Math.max(1, Hypr.activeWsNumber) - 1) / 10) * 10 + index + 1
+                readonly property string ws: Hypr.isUmbriel ? modelData.address : String(wsId)
+                readonly property bool isCurrent: root.client?.workspace?.address === ws
 
-                onClicked: {
-                    Hypr.dispatch(`hl.dsp.window.move({ window = "address:0x${root.client?.address}", workspace = "${wsId}", follow = true })`);
-                }
+                onClicked: Hypr.moveToplevelToWorkspace(root.client, ws)
 
                 color: isCurrent ? Colours.tPalette.m3surfaceContainerHighest : Colours.palette.m3tertiaryContainer
                 textColor: isCurrent ? Colours.palette.m3onSurface : Colours.palette.m3onTertiaryContainer
@@ -119,7 +133,7 @@ ColumnLayout {
             color: Colours.palette.m3secondaryContainer
             textColor: Colours.palette.m3onSecondaryContainer
             text: root.client?.lastIpcObject.floating ? Tr.tr("Tile") : Tr.tr("Float")
-            onClicked: Hypr.dispatch(`hl.dsp.window.float({ window = "address:0x${root.client?.address}" })`)
+            onClicked: Hypr.toggleToplevelFloating(root.client)
         }
 
         Loader {
@@ -133,7 +147,7 @@ ColumnLayout {
                 color: Colours.palette.m3secondaryContainer
                 textColor: Colours.palette.m3onSecondaryContainer
                 text: root.client?.lastIpcObject.pinned ? Tr.tr("Unpin") : Tr.tr("Pin")
-                onClicked: Hypr.dispatch(`hl.dsp.window.pin({ window = "address:0x${root.client?.address}" })`)
+                onClicked: Hypr.toggleToplevelPinned(root.client)
             }
         }
 
@@ -141,7 +155,7 @@ ColumnLayout {
             color: Colours.palette.m3errorContainer
             textColor: Colours.palette.m3onErrorContainer
             text: Tr.tr("Kill")
-            onClicked: Hypr.dispatch(`hl.dsp.window.kill({ window = "address:0x${root.client?.address}" })`)
+            onClicked: Hypr.killToplevel(root.client)
         }
     }
 
