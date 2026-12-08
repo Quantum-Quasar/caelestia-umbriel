@@ -15,6 +15,12 @@ Region {
     readonly property real borderThickness: win.contentItem.Config.border.thickness
     readonly property real clampedThickness: win.contentItem.Config.border.clampedThickness
 
+    // Whether a point is outside of the mask, for use as a containmentMask
+    function contains(point: point): bool {
+        const inRegion = r => point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height;
+        return inRegion(this) && !regions.some(inRegion);
+    }
+
     x: bar.clampedWidth + win.dragMaskPadding
     y: clampedThickness + win.dragMaskPadding
     width: win.width - bar.clampedWidth - clampedThickness - win.dragMaskPadding * 2

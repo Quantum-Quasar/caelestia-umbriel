@@ -2,10 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Caelestia.Config
 import qs.components
+import qs.components.misc
 import qs.services
 import qs.modules.nexus
 import qs.modules.windowinfo
@@ -90,9 +90,9 @@ Item {
         onDetachRequested: mode => root.detach(mode)
     }
 
-    HyprlandFocusGrab {
+    FocusGrab {
         active: root.isDetached
-        windows: [QsWindow.window]
+        window: QsWindow.window
         onCleared: root.close()
     }
 
@@ -101,7 +101,7 @@ Item {
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"
-        value: WlrKeyboardFocus.OnDemand
+        value: Hypr.isUmbriel ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     }
 
     Comp {
