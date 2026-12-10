@@ -1,47 +1,46 @@
-<h1 align=center>caelestia-shell</h1>
+<h1 align=center>caelestia-umbriel</h1>
 
 <div align=center>
 
-![GitHub last commit](https://img.shields.io/github/last-commit/caelestia-dots/shell?style=for-the-badge&labelColor=101418&color=9ccbfb)
-![GitHub Repo stars](https://img.shields.io/github/stars/caelestia-dots/shell?style=for-the-badge&labelColor=101418&color=b9c8da)
-![GitHub repo size](https://img.shields.io/github/repo-size/caelestia-dots/shell?style=for-the-badge&labelColor=101418&color=d3bfe6)
-[![Ko-Fi donate](https://img.shields.io/badge/donate-kofi?style=for-the-badge&logo=ko-fi&logoColor=ffffff&label=ko-fi&labelColor=101418&color=f16061&link=https%3A%2F%2Fko-fi.com%2Fsoramane)](https://ko-fi.com/soramane)
-[![Discord invite](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscordapp.com%2Fapi%2Finvites%2FBGDCFCmMBk%3Fwith_counts%3Dtrue&query=approximate_member_count&style=for-the-badge&logo=discord&logoColor=ffffff&label=discord&labelColor=101418&color=96f1f1&link=https%3A%2F%2Fdiscord.gg%2FBGDCFCmMBk)][discord]
+![GitHub last commit](https://img.shields.io/github/last-commit/Quantum-Quasar/caelestia-umbriel?style=for-the-badge&labelColor=101418&color=9ccbfb)
+![GitHub Repo stars](https://img.shields.io/github/stars/Quantum-Quasar/caelestia-umbriel?style=for-the-badge&labelColor=101418&color=b9c8da)
+![GitHub repo size](https://img.shields.io/github/repo-size/Quantum-Quasar/caelestia-umbriel?style=for-the-badge&labelColor=101418&color=d3bfe6)
 
 </div>
+
+The [Caelestia][upstream] desktop shell with support for the [Umbriel](https://github.com/noctalia-dev/umbriel) Wayland compositor.
+
+This is an independent project based on [caelestia-dots/shell][upstream], which only supports Hyprland. The same shell runs on
+both compositors here, and picks the right one when it starts. See [the Umbriel section](#umbriel) for how to set it up and
+what works differently.
+
+> [!WARNING]
+> Umbriel support is new and has mostly been tested in a headless session, so expect some bugs. Hyprland support comes from
+> the original shell, but hasn't been tested since Umbriel support was added.
+
+The video below is from the original shell on Hyprland.
 
 https://github.com/user-attachments/assets/0840f496-575c-4ca6-83a8-87bb01a85c5f
 
 ## Components
 
 - Widgets: [`Quickshell`](https://quickshell.outfoxxed.me)
-- Window manager: [`Hyprland`](https://hypr.land)
-- Dots: [`caelestia`][dots-repo]
+- Compositor: [`Umbriel`](https://github.com/noctalia-dev/umbriel) or [`Hyprland`](https://hypr.land)
+- Based on: [`caelestia-dots/shell`][upstream]
 
 ## Installation
 
-> [!NOTE]
-> This repo is for Caelestia's desktop shell only. If you want installation instructions
-> for the entire dotfiles (which include this shell), head to [the main repo][dots-repo] instead.
-
-### Arch Linux
-
-> [!WARNING]
-> If you want to make your own changes/tweaks to the shell, do NOT edit the files installed by the AUR
-> package. Instead, follow the instructions in the [manual installation section](#manual-installation).
-
-The shell is available from the AUR as `caelestia-shell`. You can install it with an AUR helper (recommended),
-like [`paru`](https://github.com/morganamilo/paru), or by manually downloading the PKGBUILD and running `makepkg -si`.
-
-A package following the latest commit also exists as `caelestia-shell-git`. This is bleeding-edge
-and likely to be unstable/have bugs. Regular users are recommended to use the stable package (`caelestia-shell`).
+> [!IMPORTANT]
+> The `caelestia-shell` and `caelestia-shell-git` packages in the AUR are the original shell, without Umbriel support. There is
+> no package for this project, so follow the [manual installation](#manual-installation) instructions instead. It installs to the
+> same locations as those packages, so uninstall them first (but keep `caelestia-cli`).
 
 ### Nix
 
 You can run the shell directly via `nix run`:
 
 ```sh
-nix run github:caelestia-dots/shell#with-cli
+nix run github:Quantum-Quasar/caelestia-umbriel#with-cli
 ```
 
 Or add it to your system configuration:
@@ -52,7 +51,7 @@ Or add it to your system configuration:
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
     caelestia-shell = {
-      url = "github:caelestia-dots/shell";
+      url = "github:Quantum-Quasar/caelestia-umbriel";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -90,6 +89,7 @@ Dependencies:
 - `qt6-declarative`
 - `qt6-imageformats`
 - `qt6-multimedia`
+- `wayland`
 - [`qt6-m3shapes-git`](https://github.com/soramanew/m3shapes)
 - [`swappy`](https://github.com/jtheoof/swappy)
 - [`fish`](https://github.com/fish-shell/fish-shell)
@@ -100,6 +100,7 @@ Build dependencies:
 - [`cmake`](https://gitlab.kitware.com/cmake/cmake)
 - [`ninja`](https://github.com/ninja-build/ninja)
 - `qt6-shadertools`
+- `wayland-protocols`
 
 > [!IMPORTANT]
 > The commands below (and in the "Updating" section) assume `$XDG_CONFIG_HOME` is set.
@@ -110,7 +111,7 @@ Then build and install using CMake.
 
 ```sh
 cd $XDG_CONFIG_HOME/quickshell
-git clone https://github.com/caelestia-dots/shell.git caelestia
+git clone https://github.com/Quantum-Quasar/caelestia-umbriel.git caelestia
 
 cd caelestia
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/
@@ -140,12 +141,13 @@ You can start the shell by running `caelestia shell -d` (preferred) or `qs -c ca
 You may omit `-d` from the command to keep the shell attached to the current terminal if necessary,
 though you likely want it to be detached (so it doesn't close when the terminal is closed).
 
+On Umbriel, add it to `autostart` as shown in [the Umbriel section](#umbriel).
 If using the [Caelestia dotfiles][dots-repo], the shell will be autostarted on login
 via a `hl.on("hyprland.start", ...)` function in the Hyprland config.
 
 ### Shortcuts/IPC
 
-All keybinds are accessible via Hyprland [global shortcuts](https://wiki.hypr.land/Configuring/Basics/Binds/#dbus-global-shortcuts).
+On Hyprland, all keybinds are accessible via [global shortcuts](https://wiki.hypr.land/Configuring/Basics/Binds/#dbus-global-shortcuts).
 If using the [Caelestia dotfiles][dots-repo], the keybinds are already configured for you.
 Otherwise, the [`keybinds.lua`](https://github.com/caelestia-dots/caelestia/blob/main/hypr/hyprland/keybinds.lua#L63-L67) file
 contains an example of how to use global shortcuts.
@@ -157,6 +159,48 @@ caelestia shell mpris getActive trackTitle
 ```
 
 You can view the list of available IPC commands by running `caelestia shell -s`.
+
+### Umbriel
+
+The shell detects whether it is running on Hyprland or [Umbriel](https://github.com/noctalia-dev/umbriel) when it starts,
+so it doesn't need to be configured for either.
+
+Umbriel does not have global shortcuts which clients can register, so the shortcuts are available via IPC instead. Use
+`caelestia shell shortcuts list` to list them, and `caelestia shell shortcuts trigger <name>` in your keybinds. For example,
+in `~/.config/umbriel/config.toml`:
+
+```toml
+[general]
+autostart = ["caelestia shell -d"]
+
+[keybinds]
+"Mod" = "spawn caelestia shell shortcuts trigger launcher"
+"Mod+N" = "spawn caelestia shell shortcuts trigger sidebar"
+"Mod+L" = "spawn caelestia shell shortcuts trigger lock"
+"Mod+Shift+S" = "spawn caelestia shell shortcuts trigger screenshotFreeze"
+"Ctrl+Alt+Delete" = "spawn caelestia shell shortcuts trigger session"
+"XF86MonBrightnessUp" = { action = "spawn caelestia shell shortcuts trigger brightnessUp", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn caelestia shell shortcuts trigger brightnessDown", allow_when_locked = true }
+"XF86AudioPlay" = { action = "spawn caelestia shell shortcuts trigger mediaToggle", allow_when_locked = true }
+```
+
+Transparency blurs the wallpaper behind the shell by default. To blur the windows behind it instead, which uses more GPU, add
+a layer rule:
+
+```toml
+[[layer_rule]]
+match.namespace = "^caelestia-drawers$"
+blur_optimized = false
+```
+
+Some things work differently than on Hyprland:
+
+- Workspaces belong to a monitor, and scratchpads take the place of special workspaces.
+- Game mode applies the options in `utilities.gameMode.options` which have an equivalent in Umbriel. You can also use Umbriel's
+  own option names there, such as `appearance.blur.enabled`.
+- String actions in `general.idle.timeouts` (other than `lock`, `unlock`, `dpms on` and `dpms off`) are run as Umbriel actions.
+- The `screenshot`, `toggle` and `resizer` commands of the CLI, and starting a recording with `caelestia record`, only work on
+  Hyprland. Use the screenshot shortcuts and the recorder in the utilities drawer instead.
 
 ### PFP/Wallpapers
 
@@ -172,14 +216,6 @@ Use `caelestia wallpaper -h` for more info about this command.
 
 ## Updating
 
-### Packaged install (AUR)
-
-If using the full dotfiles or the CLI, run `caelestia update` to perform a full system update and
-update the dots.
-Otherwise, if you installed the shell on its own, update your system using your AUR helper (e.g., `paru`).
-
-### Manual install
-
 If you installed the shell manually by cloning the repo, you can update by pulling the changes from git
 in the local checkout.
 
@@ -188,6 +224,8 @@ For example, if you installed to `$XDG_CONFIG_HOME/quickshell/caelestia`:
 ```sh
 cd $XDG_CONFIG_HOME/quickshell/caelestia
 git pull
+cmake --build build
+sudo cmake --install build
 ```
 
 ## Configuring
@@ -202,7 +240,8 @@ You can configure per-monitor options in `~/.config/caelestia/monitors/<monitor_
 List the names of your available monitors by running:
 
 ```sh
-hyprctl monitors -j | jq -r '.[].name'
+hyprctl monitors -j | jq -r '.[].name' # Hyprland
+umbriel outputs --json | jq -r '.[].name' # Umbriel
 ```
 
 Options set in these files will **override** the respective options in the global config. Any options not present in
@@ -1016,7 +1055,8 @@ The module automatically adds the shell to the path with **full functionality**.
 
 ### Need help or support?
 
-You can join the Caelestia Discord server for assistance and discussion [here][discord].
+For help with the shell in general, you can join the Caelestia Discord server [here][discord]. Please don't report problems with
+Umbriel there or to the original project though, as they don't support it.
 
 ### I want to make my own changes to the Hyprland config!
 
@@ -1029,7 +1069,8 @@ See the [manual installation](#manual-installation) section for the correspondin
 ### I want to disable \_\_\_ feature!
 
 Please read the [configuring](#configuring) section.
-If there is no corresponding option, make a [feature request](https://github.com/caelestia-dots/shell/issues/new?template=feature.yml).
+If there is no corresponding option, you can ask for it in the [original project](https://github.com/caelestia-dots/shell/issues/new?template=feature.yml)
+unless it is about Umbriel.
 
 ### How do I make my colour scheme change to match my wallpaper?
 
@@ -1049,28 +1090,27 @@ the launcher only shows an odd number of wallpapers at one time. If you only hav
 
 ## Credits
 
-Thanks to the Hyprland Discord community (especially the homies in #rice-discussion) for all the help and suggestions
-for improving these dots!
+This project is based on [Caelestia][upstream] by [@soramanew](https://github.com/soramanew) and its contributors, who made
+nearly all of the shell. If you like it, consider [supporting them](https://ko-fi.com/soramane). Like the original, it is licensed
+under the [GPL-3.0](LICENSE).
 
-A special thanks to [@outfoxxed](https://github.com/outfoxxed) for making Quickshell and the effort put into fixing issues
-and implementing various feature requests.
+Thanks to the [Noctalia](https://github.com/noctalia-dev) developers for making Umbriel.
 
-Another special thanks to [@end_4](https://github.com/end-4) for his [config](https://github.com/end-4/dots-hyprland)
-which helped me a lot with learning how to use Quickshell.
+The original credits:
 
-Finally, another thank you to all the configs I took inspiration from (only one for now):
+> Thanks to the Hyprland Discord community (especially the homies in #rice-discussion) for all the help and suggestions
+> for improving these dots!
+>
+> A special thanks to [@outfoxxed](https://github.com/outfoxxed) for making Quickshell and the effort put into fixing issues
+> and implementing various feature requests.
+>
+> Another special thanks to [@end_4](https://github.com/end-4) for his [config](https://github.com/end-4/dots-hyprland)
+> which helped me a lot with learning how to use Quickshell.
+>
+> Finally, another thank you to all the configs I took inspiration from (only one for now):
+>
+> - [Axenide/Ax-Shell](https://github.com/Axenide/Ax-Shell)
 
-- [Axenide/Ax-Shell](https://github.com/Axenide/Ax-Shell)
-
-## Stonks 📈
-
-<a href="https://www.star-history.com/#caelestia-dots/shell&Date">
-    <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=caelestia-dots/shell&type=Date&theme=dark" />
-        <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=caelestia-dots/shell&type=Date" />
-        <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=caelestia-dots/shell&type=Date" />
-    </picture>
-</a>
-
+[upstream]: https://github.com/caelestia-dots/shell
 [dots-repo]: https://github.com/caelestia-dots/caelestia
 [discord]: https://caelestiashell.com/discord

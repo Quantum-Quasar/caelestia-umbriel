@@ -6,6 +6,7 @@
 #include <qloggingcategory.h>
 #include <qvariant.h>
 
+#include "util/umbriel.hpp"
 #include "hyprdevices.hpp"
 
 namespace {
@@ -23,6 +24,9 @@ HyprExtras::HyprExtras(QObject* parent)
     , m_socket(nullptr)
     , m_socketValid(false)
     , m_devices(new HyprDevices(this)) {
+    if (!util::umbriel::socketPath().isEmpty())
+        return;
+
     const auto his = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
     if (his.isEmpty()) {
         qCWarning(lcHypr) << "$HYPRLAND_INSTANCE_SIGNATURE is unset. Unable to connect to Hyprland socket.";

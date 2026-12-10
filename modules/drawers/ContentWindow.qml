@@ -4,13 +4,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import Caelestia.Blobs
 import Caelestia.Config
 import Caelestia.State
 import qs.components
 import qs.components.containers
+import qs.components.misc
 import qs.services
 import qs.modules.bar
 
@@ -22,8 +22,8 @@ StyledWindow {
 
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
-    readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property HyprlandWorkspace specialWs: Hypr.specialWorkspaceFor(monitor)
+    readonly property var monitor: Hypr.monitorFor(screen)
+    readonly property var specialWs: Hypr.specialWorkspaceFor(monitor)
     readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
     readonly property bool hasFullscreen: {
         if (specialWs)
@@ -40,8 +40,18 @@ StyledWindow {
 
     property color surfaceColour: Colours.tPalette.m3surface
 
+    // Umbriel sends no frames to a surface covered by a fullscreen window, and a new layer is only sent with a frame. So
+    // pick the layer before the surface can be covered, and hide it instead of letting it be covered, so it is shown again
+    // on the layer it needs then.
+    readonly property bool umbrielOverlay: Hypr.isUmbriel && (contentItem.Config.general.showOverFullscreen || (specialWs && hasFullscreenOnNormalWs))
+    readonly property bool umbrielCovered: Hypr.isUmbriel && hasFullscreen && !umbrielOverlay
+
+    // For focus grabs, only on Umbriel
+    readonly property bool catchClicks: FocusGrabs.current !== null
+    readonly property bool catchAllClicks: catchClicks && FocusGrabs.current.window !== root
+
     readonly property int dragMaskPadding: {
-        if (focusGrab.active || panels.popouts.isDetached)
+        if (focusGrab.grabbed || panels.popouts.isDetached)
             return 0;
 
         if (specialWs || monitor?.activeWorkspace?.toplevels.values.length > 0)
@@ -62,11 +72,17 @@ StyledWindow {
     }
 
     name: "drawers"
+    visible: !umbrielCovered
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
-    WlrLayershell.keyboardFocus: screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.layer: umbrielOverlay || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.keyboardFocus: {
+        // Umbriel doesn't give focus to a window which becomes focusable on demand until it's clicked
+        if (Hypr.isUmbriel)
+            return (screenState.launcher && contentItem.Config.launcher.enabled) || (screenState.session && contentItem.Config.session.enabled) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None;
+        return screenState.launcher || screenState.session ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None;
+    }
 
-    mask: hasFullscreen ? emptyRegion : regions
+    mask: catchClicks ? null : hasFullscreen ? emptyRegion : regions
 
     anchors.top: true
     anchors.bottom: true
@@ -105,7 +121,7 @@ StyledWindow {
         win: root
     }
 
-    HyprlandFocusGrab {
+    FocusGrab {
         id: focusGrab
 
         active: {
@@ -115,11 +131,11 @@ StyledWindow {
                 return true;
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
                 return true;
-            if (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
+            if (panels.popouts.hasCurrent && panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
                 return true;
             return false;
         }
-        windows: [root]
+        window: root
         onCleared: {
             root.screenState.launcher = false;
             root.screenState.session = false;
@@ -127,6 +143,32 @@ StyledWindow {
             root.screenState.dashboard = false;
             panels.popouts.hasCurrent = false;
             bar.closeTray();
+        }
+    }
+
+    // Hyprland uses a layer rule instead, see Colours
+    LazyLoader {
+        active: Hypr.isUmbriel && root.surfaceColour.a < 1
+
+        Binding {
+            target: root
+            property: "BackgroundEffect.blurRegion"
+            value: BlurRegion {
+                width: root.width
+                height: root.height
+                panels: panels
+                borderRounding: root.borderRounding
+                smoothing: blobGroup.smoothing
+
+                dashboard: dashBg
+                launcher: launcherBg
+                session: sessionBg
+                sidebar: sidebarBg
+                osd: osdBg
+                notifications: notifsBg
+                utilities: utilsBg
+                popouts: popoutBg
+            }
         }
     }
 
@@ -303,6 +345,40 @@ StyledWindow {
             popouts: panels.popouts
 
             fullscreen: root.hasFullscreen
+        }
+    }
+
+    // Covers what is outside of the mask when there is no focus grab, so it makes no difference for the interactions
+    MouseArea {
+        anchors.fill: parent
+        containmentMask: root.catchAllClicks ? null : regions
+        enabled: root.catchClicks
+        visible: enabled
+        acceptedButtons: Qt.AllButtons
+        hoverEnabled: true
+        onPressed: FocusGrabs.clear()
+    }
+
+    // This window is below fullscreen windows, and can't be raised while it's hidden by one as it doesn't get frames
+    LazyLoader {
+        active: root.hasFullscreen && root.catchAllClicks
+
+        StyledWindow {
+            screen: root.screen
+            name: "focus-grab"
+            WlrLayershell.exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+
+            anchors.top: true
+            anchors.bottom: true
+            anchors.left: true
+            anchors.right: true
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onPressed: FocusGrabs.clear()
+            }
         }
     }
 

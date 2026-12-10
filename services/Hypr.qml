@@ -6,53 +6,115 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Caelestia.I18n
 import Caelestia.Services
+import Caelestia.Umbriel
 import qs.components.misc
 
+// The compositor, which is either Hyprland or Umbriel.
+//
+// Toplevels, workspaces and monitors are Hyprland(Toplevel|Workspace|Monitor) on Hyprland, and
+// Umbriel(Toplevel|Workspace|Monitor) on Umbriel. The latter have the same properties (or at least the ones
+// used in the shell), so they are interchangeable as long as they aren't passed through a typed property.
 Singleton {
     id: root
 
-    readonly property var toplevels: Hyprland.toplevels
-    readonly property var workspaces: Hyprland.workspaces
-    readonly property var monitors: Hyprland.monitors
+    readonly property bool isUmbriel: Umbriel.available
 
-    readonly property HyprlandWorkspace focusedWorkspace: Hyprland.focusedWorkspace
-    readonly property HyprlandMonitor focusedMonitor: Hyprland.focusedMonitor
-    readonly property int activeWsNumber: Math.max(0, Number(focusedWorkspace?.address) || 0)
-    readonly property HyprlandToplevel activeToplevel: {
+    // Don't touch the Hyprland singleton on Umbriel, as it tries to connect when it's first used
+    readonly property var toplevels: isUmbriel ? Umbriel.toplevels : Hyprland.toplevels
+    readonly property var workspaces: isUmbriel ? Umbriel.workspaces : Hyprland.workspaces
+    readonly property var monitors: isUmbriel ? Umbriel.monitors : Hyprland.monitors
+
+    readonly property var focusedWorkspace: isUmbriel ? Umbriel.focusedWorkspace : Hyprland.focusedWorkspace
+    readonly property var focusedMonitor: isUmbriel ? Umbriel.focusedMonitor : Hyprland.focusedMonitor
+    readonly property int activeWsNumber: Math.max(0, workspaceNumber(focusedWorkspace?.address ?? "") || 0)
+    readonly property var activeToplevel: {
+        if (isUmbriel)
+            return Umbriel.activeToplevel;
+
         const t = Hyprland.activeToplevel;
         return isSpecialWorkspace(t?.workspace ?? null) || focusedWorkspace?.toplevels.values.length > 0 ? t : null;
     }
 
-    readonly property HyprKeyboard keyboard: extras.devices.keyboards.find(kb => kb.main) ?? null
+    readonly property HyprKeyboard keyboard: devices.keyboards.find(kb => kb.main) ?? null
     readonly property bool capsLock: keyboard?.capsLock ?? false
     readonly property bool numLock: keyboard?.numLock ?? false
-    readonly property string defaultKbLayout: keyboard?.layout.split(",")[0] ?? "??"
+    readonly property string defaultKbLayout: {
+        if (isUmbriel)
+            return kbMap.get(Umbriel.keyboardLayouts[0]) ?? "??";
+        return keyboard?.layout.split(",")[0] ?? "??";
+    }
     readonly property string kbLayoutFull: keyboard?.activeKeymap ?? Tr.trCtx("Unknown", "keyboard layout")
     readonly property string kbLayout: kbMap.get(kbLayoutFull) ?? "??"
-    readonly property var kbMap: new Map()
+    property var kbMap: new Map()
 
-    readonly property alias extras: extras
-    readonly property alias options: extras.options
-    readonly property alias devices: extras.devices
+    readonly property alias extras: extras // Does nothing on Umbriel
+    readonly property var options: isUmbriel ? Umbriel.options : extras.options
+    readonly property HyprDevices devices: isUmbriel ? Umbriel.devices : extras.devices
 
-    readonly property HyprlandWorkspace focusedSpecialWorkspace: specialWorkspaceFor(focusedMonitor)
-    property HyprlandWorkspace lastSpecialWorkspace
+    readonly property var focusedSpecialWorkspace: specialWorkspaceFor(focusedMonitor)
+    property var lastSpecialWorkspace: null
 
     signal configReloaded
 
+    // Hyprland dispatcher (in Lua), or an Umbriel action with its arguments
     function dispatch(request: string): void {
-        Hyprland.dispatch(request);
+        if (isUmbriel)
+            Quickshell.execDetached(["sh", "-c", `umbriel msg ${request}`]);
+        else
+            Hyprland.dispatch(request);
     }
 
-    function workspaceByAddress(ws: string): HyprlandWorkspace {
+    function setDpms(enabled: bool): void {
+        if (isUmbriel)
+            Umbriel.action(enabled ? "dpms-on" : "dpms-off");
+        else
+            dispatch(`hl.dsp.dpms({ action = "${enabled ? "enable" : "disable"}" })`);
+    }
+
+    // Override compositor options until resetOptions is called. These are named like Hyprland's, but the
+    // ones with an equivalent in Umbriel work there too, as do Umbriel's own (e.g. appearance.blur.enabled).
+    function applyOptions(options: var): void {
+        if (isUmbriel)
+            Umbriel.applyOptions(options);
+        else
+            extras.applyOptions(options);
+    }
+
+    function resetOptions(options: var): void {
+        if (isUmbriel)
+            Umbriel.resetOptions(options);
+        else
+            extras.message("reload");
+    }
+
+    function refreshOptions(): void {
+        if (isUmbriel)
+            Umbriel.refreshOptions();
+        else
+            extras.refreshOptions();
+    }
+
+    function workspaceByAddress(ws: string): var {
         return ws ? workspaces.values.find(w => w.address === ws) ?? null : null;
     }
 
-    function isSpecialWorkspace(ws: HyprlandWorkspace): bool {
+    // Number shown to the user, or NaN if it doesn't have one (special and, on Hyprland, named workspaces).
+    // Unique on Hyprland, but each monitor has its own workspaces starting from 1 on Umbriel.
+    function workspaceNumber(ws: string): real {
+        if (!isUmbriel)
+            return ws ? Number(ws) : NaN;
+
+        const index = workspaceByAddress(ws)?.index ?? -1;
+        return index > 0 ? index : NaN;
+    }
+
+    function isSpecialWorkspace(ws: var): bool {
         return ws?.lastIpcObject.type === "special";
     }
 
-    function specialWorkspaceFor(mon: HyprlandMonitor): HyprlandWorkspace {
+    function specialWorkspaceFor(mon: var): var {
+        if (isUmbriel)
+            return mon?.specialWorkspace ?? null;
         return workspaceByAddress(mon?.lastIpcObject.specialWorkspace?.address ?? "");
     }
 
@@ -62,11 +124,62 @@ Singleton {
     }
 
     function focusWorkspace(ws: var): void {
-        dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
+        if (isUmbriel)
+            Umbriel.focusWorkspace(workspaceByAddress(String(ws)));
+        else
+            dispatch(`hl.dsp.focus({ workspace = ${luaString(String(ws))} })`);
     }
 
+    // Focus the workspace before (-1) or after (1) the active one on a monitor
+    function focusAdjacentWorkspace(mon: var, offset: int): void {
+        const active = mon?.activeWorkspace;
+        if (!active)
+            return;
+
+        if (isUmbriel)
+            Umbriel.focusWorkspace(workspaces.values.find(w => w.monitor === mon && w.index === active.index + offset) ?? null);
+        else if (offset > 0 || active.address !== "1")
+            focusWorkspace(`r${offset > 0 ? "+" : ""}${offset}`);
+    }
+
+    // Use "special" for the default one
     function toggleSpecial(name: string): void {
-        dispatch(`hl.dsp.workspace.toggle_special(${luaString(trimWsName(name))})`);
+        if (isUmbriel)
+            Umbriel.toggleScratchpad(name === "special" ? "" : trimWsName(name));
+        else
+            dispatch(`hl.dsp.workspace.toggle_special(${luaString(trimWsName(name))})`);
+    }
+
+    function moveToplevelToWorkspace(toplevel: var, ws: string): void {
+        if (isUmbriel)
+            Umbriel.moveToplevel(toplevel, workspaceByAddress(ws));
+        else
+            dispatch(`hl.dsp.window.move({ window = "address:0x${toplevel?.address}", workspace = "${ws}", follow = true })`);
+    }
+
+    function toggleToplevelFloating(toplevel: var): void {
+        if (!isUmbriel)
+            dispatch(`hl.dsp.window.float({ window = "address:0x${toplevel?.address}" })`);
+        else if (toplevel)
+            Umbriel.action("window-toggle-floating", {
+                window: toplevel.address
+            });
+    }
+
+    function toggleToplevelPinned(toplevel: var): void {
+        if (isUmbriel)
+            Umbriel.togglePinned(toplevel);
+        else
+            dispatch(`hl.dsp.window.pin({ window = "address:0x${toplevel?.address}" })`);
+    }
+
+    function killToplevel(toplevel: var): void {
+        if (!isUmbriel)
+            dispatch(`hl.dsp.window.kill({ window = "address:0x${toplevel?.address}" })`);
+        else if (toplevel)
+            Umbriel.action("window-kill", {
+                window: toplevel.address
+            });
     }
 
     function cycleSpecialWorkspace(direction: string): void {
@@ -100,7 +213,9 @@ Singleton {
         focusWorkspace(openSpecials[nextIndex].name);
     }
 
-    function monitorFor(screen: ShellScreen): HyprlandMonitor {
+    function monitorFor(screen: ShellScreen): var {
+        if (isUmbriel)
+            return monitors.values.find(m => m.name === screen?.name) ?? null;
         return Hyprland.monitorFor(screen);
     }
 
@@ -108,11 +223,14 @@ Singleton {
         return name.startsWith("special:") ? name.slice("special:".length) : name;
     }
 
-    function toplevelsForWs(ws: string, ignoredTags = []): list<HyprlandToplevel> {
+    function toplevelsForWs(ws: string, ignoredTags = []): var {
+        // These are in the order they are laid out in
+        if (isUmbriel)
+            return workspaceByAddress(ws)?.toplevels.values.filter(t => !isToplevelIgnored(t, ignoredTags)) ?? [];
         return ws ? toplevels.values.filter(t => t.workspace?.address === ws && !isToplevelIgnored(t, ignoredTags)) : [];
     }
 
-    function isToplevelIgnored(toplevel: HyprlandToplevel, ignoredTags = []): bool {
+    function isToplevelIgnored(toplevel: var, ignoredTags = []): bool {
         const ipc = toplevel?.lastIpcObject;
         if (!ipc?.class || !ipc.mapped)
             return true;
@@ -128,7 +246,10 @@ Singleton {
         if (focusedSpecialWorkspace)
             lastSpecialWorkspace = focusedSpecialWorkspace;
     }
-    Component.onCompleted: reloadDynamicConfs()
+    Component.onCompleted: {
+        if (!isUmbriel)
+            reloadDynamicConfs();
+    }
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
@@ -154,7 +275,7 @@ Singleton {
             }
         }
 
-        target: Hyprland
+        target: root.isUmbriel ? null : Hyprland
     }
 
     FileView {
@@ -162,6 +283,8 @@ Singleton {
 
         path: Quickshell.env("CAELESTIA_XKB_RULES_PATH") || "/usr/share/X11/xkb/rules/base.lst"
         onLoaded: {
+            const kbMap = new Map();
+
             const layoutMatch = text().match(/! layout\n([\s\S]*?)\n\n/);
             if (layoutMatch) {
                 const lines = layoutMatch[1].split("\n");
@@ -171,7 +294,7 @@ Singleton {
 
                     const match = line.match(/^\s*([a-z]{2,})\s+([a-zA-Z() ]+)$/);
                     if (match)
-                        root.kbMap.set(match[2], match[1]);
+                        kbMap.set(match[2], match[1]);
                 }
             }
 
@@ -184,9 +307,11 @@ Singleton {
 
                     const match = line.match(/^\s*([a-zA-Z0-9_-]+)\s+([a-z]{2,}): (.+)$/);
                     if (match)
-                        root.kbMap.set(match[3], match[2]);
+                        kbMap.set(match[3], match[2]);
                 }
             }
+
+            root.kbMap = kbMap;
         }
     }
 
