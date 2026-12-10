@@ -13,9 +13,10 @@ namespace caelestia::shell::util::umbriel {
 inline QString socketPath() {
     using Qt::StringLiterals::operator""_s;
 
-    const bool isUmbriel =
-        qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(u':').contains(u"umbriel"_s, Qt::CaseInsensitive);
-    if (!isUmbriel && qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE"))
+    const auto desktops = qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(u':');
+    const bool isUmbriel = desktops.contains(u"umbriel"_s, Qt::CaseInsensitive);
+    if (!isUmbriel && (qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE") ||
+                          desktops.contains(u"hyprland"_s, Qt::CaseInsensitive)))
         return {};
 
     const auto path = qEnvironmentVariable("UMBRIEL_SOCKET");
