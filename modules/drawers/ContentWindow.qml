@@ -40,6 +40,12 @@ StyledWindow {
 
     property color surfaceColour: Colours.tPalette.m3surface
 
+    // Umbriel sends no frames to a surface covered by a fullscreen window, and a new layer is only sent with a frame. So
+    // pick the layer before the surface can be covered, and hide it instead of letting it be covered, so it is shown again
+    // on the layer it needs then.
+    readonly property bool umbrielOverlay: Hypr.isUmbriel && (contentItem.Config.general.showOverFullscreen || (specialWs && hasFullscreenOnNormalWs))
+    readonly property bool umbrielCovered: Hypr.isUmbriel && hasFullscreen && !umbrielOverlay
+
     // For focus grabs, only on Umbriel
     readonly property bool catchClicks: FocusGrabs.current !== null
     readonly property bool catchAllClicks: catchClicks && FocusGrabs.current.window !== root
@@ -66,8 +72,9 @@ StyledWindow {
     }
 
     name: "drawers"
+    visible: !umbrielCovered
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: umbrielOverlay || (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: {
         // Umbriel doesn't give focus to a window which becomes focusable on demand until it's clicked
         if (Hypr.isUmbriel)
